@@ -4,6 +4,7 @@ export { pointGap3D } from './solid.js'
 export { segmentContact3D } from './contact.js'
 export { inspectFrames } from './frames.js'
 export { turnsAround } from './turns.js'
+export { stepLoop } from './step.js'
 
 // Signed gap to the side of a circular peg in a single horizontal slice.
 // All distances use the same units. The segment represents the band centreline.
