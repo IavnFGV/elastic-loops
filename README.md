@@ -67,4 +67,4 @@ console.log(inspectFrames([frame], 0.01).first)
 - [Правила для исполнителя](AGENTS.md)
 - [Задачи на GitHub](https://github.com/IavnFGV/elastic-loops/issues)
 
-Проверки запускаются на Node.js 24 в GitHub Actions. Публикация в npm выключена. Решение о лицензии пока открыто.
+Проверки запускаются на Node.js 24 в GitHub Actions. Публикация в npm выключена. Лицензия — [MIT](LICENSE).
