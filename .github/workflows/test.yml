@@ -1,0 +1,61 @@
+name: Test
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" != tag ]] && git diff --quiet "$BASE" HEAD -- . ':(exclude)*.md'; then
+            exit 0
+          fi
+          # A merged tree or tag may already have passed this workflow.
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            api="repos/$GITHUB_REPOSITORY/actions"
+            for id in $(gh api "$api/artifacts?name=passed-$tree" --jq '.artifacts[] | select(.expired == false) | .workflow_run.id'); do
+              if gh api "$api/runs/$id" --jq '.path + " " + .conclusion' | grep -qx '.github/workflows/test.yml success'; then
+                exit 0
+              fi
+            done
+          fi
+          echo "test=yes" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.plan.outputs.test == 'yes' || github.ref_type == 'tag'
+        with:
+          node-version: 24
+      - run: npm test
+        if: steps.plan.outputs.test == 'yes'
+      - run: git rev-parse 'HEAD^{tree}' > verified.txt
+        if: steps.plan.outputs.test == 'yes'
+      - uses: actions/upload-artifact@v4
+        if: steps.plan.outputs.test == 'yes'
+        with:
+          name: passed-${{ steps.plan.outputs.tree }}
+          path: verified.txt
+      - run: npm pack
+        if: github.ref_type == 'tag'
+      - uses: actions/upload-artifact@v4
+        if: github.ref_type == 'tag'
+        with:
+          name: elastic-loops
+          path: '*.tgz'
